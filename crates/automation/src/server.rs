@@ -100,6 +100,13 @@ pub struct MaterialSaveParams {
 }
 
 #[derive(Debug, Deserialize, Serialize, JsonSchema)]
+pub struct BrushPresetParams {
+    /// `.tcbrush` file: relative to the write root for `brush_preset_save` (the extension is
+    /// appended if missing), to the read root for `brush_preset_load`.
+    pub path: String,
+}
+
+#[derive(Debug, Deserialize, Serialize, JsonSchema)]
 pub struct ImportParams {
     /// Mesh file relative to the read root: .glb, .gltf (with its .bin files and images beside it), .fbx, .dae, .usd, .usda, .usdc,
     /// .usdz, .abc, .obj, .ply, .stl.
@@ -333,7 +340,7 @@ impl TexturecraftMcp {
                     b.call("command.run", json!({"id": "file.reimportMesh", "params": {"preserveStrokes": p.get("preserveStrokes")}})).await
                 }
                 "project.save" | "project.open" | "mesh.import" | "mesh.reimport" | "mesh.export" | "bake.mesh.add" | "resource.import" | "material.save"
-                | "material.load" | "textures.export" | "command.batch" | "render" => {
+                | "material.load" | "brush.preset.save" | "brush.preset.load" | "textures.export" | "command.batch" | "render" => {
                     Err(bad(format!("`{method}` with paths works in headless mode only: the running app reads and writes its own files (use ui_menu_invoke)")))
                 }
                 _ => b.call(method, p).await,
@@ -391,7 +398,7 @@ impl TexturecraftMcp {
     #[tool(description = "Run an engine command by id with JSON params (see command_list). Runs with defaults, never opens a \
         dialog. Commands given host paths (file.open, file.save, resource.import, material.save, …) are disabled: use the \
         workspace tools (project_open, project_save, mesh_import, mesh_reimport, mesh_export, bake_mesh_add, resource_import, \
-        material_save, material_load, textures_export).")]
+        material_save, material_load, brush_preset_save, brush_preset_load, textures_export).")]
     async fn command_run(&self, Parameters(p): Parameters<RunParams>) -> Result<CallToolResult, McpError> {
         to_result(self.call("command.run", params(&p)).await)
     }
@@ -480,6 +487,18 @@ impl TexturecraftMcp {
     #[tool(description = "Add a smart material from a .tcmat file (relative to the read root) above the selection. Returns its layer.")]
     async fn material_load(&self, Parameters(p): Parameters<OpenParams>) -> Result<CallToolResult, McpError> {
         to_result(self.call("material.load", params(&p)).await)
+    }
+
+    #[tool(description = "Save the current brush (alpha, spacing, flow, hardness, jitters, …) as a .tcbrush preset file below \
+        the write root. Returns {path}.")]
+    async fn brush_preset_save(&self, Parameters(p): Parameters<BrushPresetParams>) -> Result<CallToolResult, McpError> {
+        to_result(self.call("brush.preset.save", params(&p)).await)
+    }
+
+    #[tool(description = "Load a .tcbrush preset file (relative to the read root) onto the brush, keeping its size. Returns the \
+        brush settings.")]
+    async fn brush_preset_load(&self, Parameters(p): Parameters<BrushPresetParams>) -> Result<CallToolResult, McpError> {
+        to_result(self.call("brush.preset.load", params(&p)).await)
     }
 
     #[tool(description = "Export textures with a preset into a folder relative to the write root. Returns the written files and \

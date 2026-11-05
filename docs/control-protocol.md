@@ -109,8 +109,10 @@ print(call("command.run", {"id": "layer.add.fill", "params": {"color": [0.8, 0.1
 
 - **Headless** (default): an in-process session that starts on the material ball (1024).
   Files are reachable only below the roots given at launch, as forward-slash paths relative to
-  them: `--read-root <dir>` for `project_open` / `mesh_import` / `mesh_reimport` / `bake_mesh_add`,
-  `--write-root <dir>` for `project_save` / `material_save` / `textures_export` / `mesh_export`
+  them: `--read-root <dir>` for `project_open` / `mesh_import` / `mesh_reimport` / `bake_mesh_add` /
+  `resource_import` / `material_load` / `brush_preset_load`,
+  `--write-root <dir>` for `project_save` / `material_save` / `brush_preset_save` / `textures_export` /
+  `mesh_export`
   (`--automation-read-root` / `--automation-write-root`, as in the other crafting apps, are the
   same flags). Without roots there is no file access. `..`, absolute
   paths, drive letters, device names and symlink or junction escapes are refused.
@@ -121,7 +123,7 @@ print(call("command.run", {"id": "layer.add.fill", "params": {"color": [0.8, 0.1
 
 Through `command_run`, every `file.*` command but `file.close` and `file.removeUnused` (and
 `file.reimportMesh` without a `path`) is refused, and so is any command given a `path` or `dir` (`resource.import`,
-`material.save`, `material.load`, …), in both modes: use the workspace tools below. `resource.text`
+`material.save`, `material.load`, `brush.preset.save`, `brush.preset.load`, …), in both modes: use the workspace tools below. `resource.text`
 takes a font family, not a path: it reads only the system's font folders.
 
 | Tool | Params | Notes |
@@ -140,6 +142,8 @@ takes a font family, not a path: it reads only the system's font folders.
 | `resource_import` | `{path}` | Image resource (png, jpg, tga, tif, bmp, webp, exr, hdr) → its name, for `layer.add.image` / `tool.stencil`, or as a mesh map instead of baking it: `textureSet.meshMap.set {ts?, map, image}` (`textureSet.meshMap.clear {ts?, map}` empties the slot) |
 | `material_save` | `{path, layer?, name?}` | A layer or folder as a `.tcmat` smart material below the write root |
 | `material_load` | `{path}` | Add a `.tcmat` smart material, a MaterialCraft `.mcmat` material or a `.mcraft` package above the selection |
+| `brush_preset_save` | `{path}` | The current brush as a `.tcbrush` preset below the write root (extension appended if missing) → `{path}` |
+| `brush_preset_load` | `{path}` | A `.tcbrush` preset (read root) onto the brush, keeping its size → the brush settings |
 | `textures_export` | `{dir, preset?, ts?, format?, padding?, size?}` | Writes files below the write root |
 | `bake` | `{ts?, resolution?, maps?, cpu?}` | Mesh maps for generators and smart materials; rays on the GPU when there is one (`cpu: true`: on the CPU). Per-map ray settings (`ao`, `thickness`, `bentNormal`: rays, maxDistance, spread, distribution; AO ignoreBackface, selfOcclusion) are `bake.settings` parameters |
 | `paint_stroke` | `{points, viewport?, color?, roughness?, metallic?, height?, size?, hardness?}` | Paint tool + brush material + `tool.stroke`; points in viewport pixels |
@@ -215,6 +219,7 @@ File access follows `--read-root` / `--write-root` as for MCP.
 | `resource.import` | `{path}` |
 | `material.save` | `{path, layer?, name?}` |
 | `material.load` | `{path}` |
+| `brush.preset.save`, `brush.preset.load` | `{path}` |
 | `textures.export` | `{dir, preset?, ts?, format?, padding?, size?, bitDepth?, dilation?, normalFormat?}` |
 | `render` | `{view?, width?, height?, yaw?, pitch?}` → `{width, height, png}` |
 

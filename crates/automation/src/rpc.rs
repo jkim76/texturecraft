@@ -6,8 +6,8 @@
 //! `session.inspect`, plus `command.batch {steps}`, `project.open {path}`,
 //! `project.save {path?}`, `mesh.import {path, resolution?, name?}`, `mesh.reimport {path?,
 //! preserveStrokes?}`, `mesh.export {path, format?}`, `bake.mesh.add {path, cage?}`,
-//! `resource.import {path}`, `material.save {path, layer?, name?}`, `material.load {path}`
-//! (workspace-scoped versions of the engine commands),
+//! `resource.import {path}`, `material.save {path, layer?, name?}`, `material.load {path}`,
+//! `brush.preset.save {path}`, `brush.preset.load {path}` (workspace-scoped versions of the engine commands),
 //! `textures.export {dir, …}`, `render {view?, width?, height?, yaw?, pitch?}` (PNG base64, the
 //! shape of the app's `viewport.screenshot`) and `methods`.
 
@@ -41,6 +41,8 @@ pub const METHODS: &[&str] = &[
     "resource.import",
     "material.save",
     "material.load",
+    "brush.preset.save",
+    "brush.preset.load",
     "textures.export",
     "render",
 ];
@@ -99,6 +101,8 @@ impl Headless {
             "resource.import" => self.import_resource(required(p, "path")?),
             "material.save" => self.material_save(p),
             "material.load" => self.material_load(required(p, "path")?),
+            "brush.preset.save" => self.brush_preset_save(required(p, "path")?),
+            "brush.preset.load" => self.brush_preset_load(required(p, "path")?),
             "textures.export" => self.export(p),
             "render" => {
                 let o = RenderOptions {

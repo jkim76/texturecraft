@@ -12,8 +12,7 @@ use crate::{Result, Session, cmd};
 /// File extension of a saved brush preset.
 pub const BRUSH_EXT: &str = "tcbrush";
 /// Largest preset file read.
-#[cfg(not(target_arch = "wasm32"))]
-const MAX_BYTES: u64 = 1 << 20;
+pub const MAX_BYTES: u64 = 1 << 20;
 
 pub fn specs() -> Vec<CommandSpec> {
     vec![
@@ -48,10 +47,31 @@ fn set(s: &mut Session, brush: BrushSettings) -> Result<Value> {
     Ok(brush_json(s))
 }
 
+/// The current brush as `.tcbrush` bytes (pretty JSON), for callers that write files themselves
+/// (the automation workspace).
+pub fn preset_bytes(s: &Session) -> Result<Vec<u8>> {
+    serde_json::to_vec_pretty(&s.tool.brush).map_err(|e| bad("brush.preset.save", e.to_string()))
+}
+
+/// Put the stroke of a `.tcbrush` file's bytes on the brush, keeping its size. `source` names
+/// the file in errors.
+pub fn load_preset_bytes(s: &mut Session, bytes: &[u8], source: &str) -> Result<Value> {
+    let cmd = "brush.preset.load";
+    if bytes.len() as u64 > MAX_BYTES {
+        return Err(bad(cmd, format!("{source} is too large for a brush preset")));
+    }
+    let mut from: BrushSettings = serde_json::from_slice(bytes).map_err(|e| bad(cmd, format!("{source} is not a brush preset: {e}")))?;
+    // An image alpha belongs to the project that saved it.
+    if from.alpha_image.as_ref().is_some_and(|n| !s.images.contains_key(n)) {
+        from.alpha_image = None;
+    }
+    set(s, with_stroke_of(&s.tool.brush, &from))
+}
+
 #[cfg(not(target_arch = "wasm32"))]
 fn save(s: &mut Session, p: &Value) -> Result<Value> {
     let path = strp(p, "path").ok_or_else(|| bad("brush.preset.save", "`path` is required"))?;
-    let bytes = serde_json::to_vec_pretty(&s.tool.brush).map_err(|e| bad("brush.preset.save", e.to_string()))?;
+    let bytes = preset_bytes(s)?;
     std::fs::write(path, bytes).map_err(|e| bad("brush.preset.save", format!("cannot write {path}: {e}")))?;
     Ok(json!({ "path": path }))
 }
@@ -63,15 +83,7 @@ fn load(s: &mut Session, p: &Value) -> Result<Value> {
     let path = strp(p, "path").ok_or_else(|| bad(cmd, "`path` is required"))?;
     let mut bytes = Vec::new();
     std::fs::File::open(path).and_then(|f| f.take(MAX_BYTES + 1).read_to_end(&mut bytes)).map_err(|e| bad(cmd, format!("cannot read {path}: {e}")))?;
-    if bytes.len() as u64 > MAX_BYTES {
-        return Err(bad(cmd, format!("{path} is too large for a brush preset")));
-    }
-    let mut from: BrushSettings = serde_json::from_slice(&bytes).map_err(|e| bad(cmd, format!("{path} is not a brush preset: {e}")))?;
-    // An image alpha belongs to the project that saved it.
-    if from.alpha_image.as_ref().is_some_and(|n| !s.images.contains_key(n)) {
-        from.alpha_image = None;
-    }
-    set(s, with_stroke_of(&s.tool.brush, &from))
+    load_preset_bytes(s, &bytes, path)
 }
 
 #[cfg(target_arch = "wasm32")]

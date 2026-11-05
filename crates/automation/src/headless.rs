@@ -247,6 +247,21 @@ impl Headless {
         Ok(json!({ "layer": self.session.add_smart_material_bytes(&bytes)?.0 }))
     }
 
+    /// Save the current brush as a `.tcbrush` preset file (the extension is appended if missing).
+    pub fn brush_preset_save(&mut self, path: &str) -> Result<Value, AutomationError> {
+        let ext = texturecraft_engine::brush_preset_cmds::BRUSH_EXT;
+        let path = if ext_of(path) == ext { path.to_string() } else { format!("{path}.{ext}") };
+        let bytes = texturecraft_engine::brush_preset_cmds::preset_bytes(&self.session)?;
+        self.write(&path, &bytes)?;
+        Ok(json!({ "path": path }))
+    }
+
+    /// Put a `.tcbrush` preset file's stroke on the brush, keeping its size.
+    pub fn brush_preset_load(&mut self, path: &str) -> Result<Value, AutomationError> {
+        let bytes = self.read(path)?;
+        Ok(texturecraft_engine::brush_preset_cmds::load_preset_bytes(&mut self.session, &bytes, path)?)
+    }
+
     /// Save as `.tcraft` to `path`, or to the project's own file.
     pub fn save(&mut self, path: Option<&str>) -> Result<Value, AutomationError> {
         let target = match path.or(self.session.path.as_deref()) {

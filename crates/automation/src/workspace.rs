@@ -144,7 +144,7 @@ pub fn authorize_command(id: &str, params: &Value) -> Result<(), AutomationError
         Ok(())
     } else {
         Err(bad(format!(
-            "`{id}` with host paths is disabled for automation; use project_open, project_save, mesh_import, resource_import, material_save, material_load or textures_export"
+            "`{id}` with host paths is disabled for automation; use project_open, project_save, mesh_import, resource_import, material_save, material_load, brush_preset_save, brush_preset_load or textures_export"
         )))
     }
 }

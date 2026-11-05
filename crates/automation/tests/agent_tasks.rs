@@ -235,7 +235,9 @@ async fn agent_completes_texturing_tasks() {
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
-const TOOLS: [&str; 22] = [
+const TOOLS: [&str; 24] = [
+    "brush_preset_save",
+    "brush_preset_load",
     "mesh_reimport",
     "mesh_export",
     "bake_mesh_add",
@@ -280,6 +282,8 @@ async fn paths_outside_the_workspace_are_rejected() {
         tool_err(&c, "mesh_export", json!({"path": path})).await;
         tool_err(&c, "mesh_reimport", json!({"path": path})).await;
         tool_err(&c, "bake_mesh_add", json!({"path": path})).await;
+        tool_err(&c, "brush_preset_save", json!({"path": path})).await;
+        tool_err(&c, "brush_preset_load", json!({"path": path})).await;
     }
     let e = tool_err(&c, "textures_export", json!({"dir": "../outside/tex"})).await;
     assert!(e.contains("rejected"), "{e}");
@@ -291,6 +295,8 @@ async fn paths_outside_the_workspace_are_rejected() {
         ("file.exportTextures", json!({"dir": "x"})),
         ("resource.import", json!({"path": abs})),
         ("material.save", json!({"path": abs})),
+        ("brush.preset.save", json!({"path": abs})),
+        ("brush.preset.load", json!({"path": abs})),
     ] {
         let e = tool_err(&c, "command_run", json!({"id": id, "params": p})).await;
         assert!(e.contains("disabled for automation"), "{id}: {e}");
@@ -441,6 +447,38 @@ async fn mesh_files_export_bake_and_reimport_in_the_workspace() {
     tool(&c, "mesh_reimport", json!({"path": "out/cube.glb", "preserveStrokes": true})).await;
     assert_eq!(inspect(&c).await["mesh"]["source"], "mesh.glb");
     tool(&c, "mesh_reimport", json!({})).await;
+    shutdown(c, server).await;
+    std::fs::remove_dir_all(&base).unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn brush_presets_save_and_load_in_the_workspace() {
+    let base = tmp("brush-presets");
+    let (c, server) = connect(workspace(&base)).await;
+    run(&c, "tool.brush", json!({"size": 20, "spacing": 37, "hardness": 12})).await;
+    let saved = tool(&c, "brush_preset_save", json!({"path": "chalk"})).await;
+    assert_eq!(saved["path"], "chalk.tcbrush", "{saved}");
+    assert!(base.join("chalk.tcbrush").is_file());
+    run(&c, "tool.brush", json!({"size": 50, "spacing": 5, "hardness": 90})).await;
+    let brush = tool(&c, "brush_preset_load", json!({"path": "chalk.tcbrush"})).await;
+    assert!((brush["spacing"].as_f64().unwrap() - 37.0).abs() < 0.01, "the stroke comes from the file: {brush}");
+    assert!((brush["hardness"].as_f64().unwrap() - 12.0).abs() < 0.01, "{brush}");
+    assert!((brush["size"].as_f64().unwrap() - 50.0).abs() < 0.01, "the size is kept: {brush}");
+    // Not a preset, missing, or too large: errors, never a panic.
+    std::fs::write(base.join("junk.tcbrush"), b"{not json").unwrap();
+    assert!(tool_err(&c, "brush_preset_load", json!({"path": "junk.tcbrush"})).await.contains("not a brush preset"));
+    assert!(tool_err(&c, "brush_preset_load", json!({"path": "missing.tcbrush"})).await.contains("failed"));
+    std::fs::write(base.join("big.tcbrush"), vec![b' '; 2 << 20]).unwrap();
+    assert!(tool_err(&c, "brush_preset_load", json!({"path": "big.tcbrush"})).await.contains("too large"));
+    // The control-channel commands with host paths stay refused.
+    let e = tool_err(&c, "command_run", json!({"id": "brush.preset.save", "params": {"path": "chalk2.tcbrush"}})).await;
+    assert!(e.contains("brush_preset_save"), "the refusal names the workspace tool: {e}");
+    shutdown(c, server).await;
+
+    // Read-only and no-access workspaces fail closed.
+    let (c, server) = connect(Filesystem::Denied).await;
+    assert!(tool_err(&c, "brush_preset_save", json!({"path": "x"})).await.contains("not granted"));
+    assert!(tool_err(&c, "brush_preset_load", json!({"path": "chalk.tcbrush"})).await.contains("not granted"));
     shutdown(c, server).await;
     std::fs::remove_dir_all(&base).unwrap();
 }
